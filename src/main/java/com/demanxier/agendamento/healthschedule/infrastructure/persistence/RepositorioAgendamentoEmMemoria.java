@@ -28,6 +28,6 @@ public class RepositorioAgendamentoEmMemoria implements RepositorioDeAgendamento
 
     @Override
     public List<Consulta> listarTodas() {
-        return listarTodas();
+        return new ArrayList<>(bancoDeDados);
     }
 }
