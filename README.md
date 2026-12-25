@@ -1,81 +1,77 @@
-# HealthSchedule - Clean Architecture & SOLID em Java Puro
+# HealthSchedule — Agendamento de Consultas em Java Puro (Clean Architecture)
 
-## 🎯 Sobre o Projeto
+![Java](https://img.shields.io/badge/Java-21-007396?style=flat-square&logo=openjdk&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.9+-C71A36?style=flat-square&logo=apachemaven&logoColor=white)
+![JUnit 5](https://img.shields.io/badge/JUnit-5-25A162?style=flat-square&logo=junit5&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-O **HealthSchedule** é um sistema de agendamento de consultas médicas desenvolvido com o objetivo de estudar e aplicar os princípios da **Clean Architecture** (Arquitetura Limpa) e **SOLID** sem o uso de frameworks robustos (como Spring Boot).
+Sistema de agendamento de consultas médicas escrito em **Java 21 puro**, sem Spring nem nenhum framework de injeção de dependência.
 
-O desafio deste projeto foi proposital: **remover a "mágica" das anotações** (`@Autowired`, `@Service`, `@Entity`) para implementar manualmente a Injeção de Dependência e entender, na prática, como o desacoplamento entre regras de negócio e infraestrutura funciona.
+O propósito aqui foi tirar a "mágica" das anotações (`@Autowired`, `@Service`, `@Repository`) para montar manualmente toda a fiação de dependências (*Composition Root*) no `Main.java` e sentir na prática como **Clean Architecture** e **SOLID** mantêm o domínio isolado de banco de dados, console e notificações.
 
-## 🧠 Conceitos Aplicados
+## Arquitetura em camadas
 
-### 1. Clean Architecture (A Cebola)
+```mermaid
+flowchart TB
+    INFRA["Infrastructure (ConsoleController, Repositórios em Memória, NotificadorEmail)"] --> APP["Application (Use Cases, DTOs, Gateways/Interfaces)"]
+    APP --> DOM["Domain (Consulta, Medico, Paciente)"]
+```
 
-O projeto segue estritamente a divisão de camadas, garantindo que o núcleo do sistema não conheça o mundo externo:
+- **Domain:** regras críticas dentro das próprias entidades (por exemplo, `Consulta` não aceita agendamento em data passada).
+- **Application:** casos de uso (`CadastrarMedicoUseCase`, `CadastrarPacienteUseCase`, `AgendarConsultaUseCase`, `ListarConsultasUseCase`) que conversam apenas com interfaces (`gateways`) e DTOs.
+- **Infrastructure:** implementações concretas em memória, envio de notificação simulado por e-mail e interface interativa via terminal (`ConsoleController`).
 
-* **Domain (Entidades):** Regras de negócio corporativas críticas (Ex: Validação de datas na `Consulta`, integridade de `Medico` e `Paciente`).
-* **Application (Use Cases):** Regras de negócio da aplicação. Orquestra o fluxo de dados entre entidades e repositórios.
-* **Infrastructure (Interface Adapters & Frameworks):** Implementações reais de bancos de dados (em memória), UI (Console) e serviços externos (Notificações).
+## Funcionalidades
 
-### 2. Princípios SOLID
+1. Cadastrar médico (gera ID único)
+2. Cadastrar paciente (gera ID único)
+3. Agendar consulta (valida se médico e paciente existem, impede horário duplicado para o mesmo médico e recusa datas no passado)
+4. Listar consultas agendadas
+5. Notificação desacoplada via interface `Notificador`
 
-Cada decisão de código foi guiada por um princípio:
+## Como rodar
 
-* **S (SRP):** Classes com responsabilidade única. A Entidade `Consulta` não se salva no banco; o Repositório faz isso.
-* **O (OCP):** Aberto para extensão, fechado para modificação. O sistema de notificações usa uma Interface `Notificador`. Se quisermos mudar de Email para SMS, criamos uma nova classe sem tocar no Caso de Uso.
-* **L (LSP):** As implementações de repositório (Em Memória) podem ser substituídas por implementações reais (SQL) sem quebrar a aplicação.
-* **I (ISP):** Interfaces segregadas para cada necessidade (`RepositorioDeMedico`, `RepositorioDeAgendamento`).
-* **D (DIP):** Inversão de Dependência. Os Casos de Uso (alto nível) dependem de abstrações (Interfaces), não de implementações concretas (banco de dados).
+### Pré-requisitos
+- JDK 21+
+- Maven 3.9+
 
-## 📂 Estrutura do Projeto
+### Executando a aplicação no terminal
+
+```bash
+git clone https://github.com/Demanxier/AgendamentoConsultas.git
+cd AgendamentoConsultas
+
+mvn compile
+java -cp target/classes com.demanxier.agendamento.healthschedule.Main
+```
+
+### Rodando os testes unitários
+
+```bash
+mvn test
+```
+
+Os testes cobrem cadastro via casos de uso, agendamento + listagem, bloqueio de conflito de horário e rejeição de data no passado — tudo rodando sem depender de banco externo ou console.
+
+## Estrutura do projeto
 
 ```text
 src/
-└── com/seusistema/healthschedule/
-    ├── domain/                   # Camada Central (Entidades)
-    │   └── entities/             # Ex: Consulta.java, Medico.java
-    │
-    ├── application/              # Regras da Aplicação
-    │   ├── usecases/             # Ex: AgendarConsultaUseCase.java
-    │   ├── gateways/             # Interfaces (Portas de saída)
-    │   └── dto/                  # Objetos simples de entrada/saída
-    │
-    ├── infrastructure/           # Detalhes Técnicos
-    │   ├── persistence/          # Implementação dos Repositórios (HashMap)
-    │   ├── notifications/        # Implementação de Email/SMS
-    │   └── controllers/          # Interação com usuário (Console)
-    │
-    └── Main.java                 # Ponto de entrada e Injeção de Dependência
-
+├── main/java/com/demanxier/agendamento/healthschedule/
+│   ├── Main.java                       # Composition Root (injeção manual)
+│   ├── domain/endities/                # Consulta, Medico, Paciente
+│   ├── application/
+│   │   ├── dto/                        # Requests e Responses
+│   │   ├── gateways/                   # Contratos de persistência e notificação
+│   │   └── usecases/                   # Regras de aplicação
+│   └── infrastructure/
+│       ├── controlles/                 # ConsoleController (CLI)
+│       ├── notifications/              # NotificadorEmail
+│       └── persistence/                # Repositórios em memória
+└── test/java/.../usecases/
+    └── AgendarConsultaUseCaseTest.java
 ```
 
-## 🚀 Como Rodar
+## Licença
 
-Pré-requisitos: Java 17 ou superior.
-
-1. **Clone o repositório**
-```bash
-git clone https://github.com/Demanxier/AgendamentoConsultas.git
-
-```
-
-
-2. **Compile e Execute**
-Como é Java puro, você pode rodar diretamente pela sua IDE (IntelliJ/Eclipse/VS Code) executando a classe `Main.java`.
-
-## 🛠️ Funcionalidades
-
-* [x] Cadastro de Médicos (com geração de ID único).
-* [x] Cadastro de Pacientes.
-* [x] Agendamento de Consultas com validação de:
-* Existência de Médico e Paciente.
-* Horário no passado.
-* Conflito de horários (médico já ocupado).
-
-
-* [x] Sistema de Notificação simulado (Console Log).
-* [x] Persistência em Memória (HashMap).
-
-
----
-
-Desenvolvido por **Demanxier** como parte dos estudos em Arquitetura de Software.
+MIT — veja [LICENSE](LICENSE).
